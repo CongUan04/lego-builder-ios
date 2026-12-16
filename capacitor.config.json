@@ -1,0 +1,17 @@
+{
+  "appId": "com.legobuilder.sandbox3d",
+  "appName": "LEGO Builder 3D",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "backgroundColor": "#eef2f7"
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  }
+}

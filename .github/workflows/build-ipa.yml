@@ -1,0 +1,85 @@
+name: Build Unsigned iOS IPA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: Build app-unsigned.ipa (Capacitor + xcodebuild)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cài đặt dependencies & build giao diện Web 3D
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+          npm run build
+
+      - name: Khởi tạo iOS project (Capacitor)
+        run: |
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+
+      - name: Cấu hình Podfile, AppIcon & Info.plist (Toàn màn hình & Lưu file)
+        run: |
+          node scripts/configure-ios.mjs
+          cd ios/App
+          pod install --repo-update
+
+      - name: Biên dịch ứng dụng iOS bằng xcodebuild (Unsigned)
+        run: |
+          cd ios/App
+          xcodebuild clean build \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET=14.0 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Đóng gói thành app-unsigned.ipa
+        run: |
+          APP_PATH="ios/App/build/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH=$(find ios/App/build -name "App.app" -type d | head -n 1)
+          fi
+
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "Lỗi: Không tìm thấy App.app sau khi biên dịch!"
+            exit 1
+          fi
+
+          mkdir -p build-output/Payload
+          cp -R "$APP_PATH" build-output/Payload/
+          cd build-output
+          zip -r app-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh app-unsigned.ipa
+
+      - name: Xuất app-unsigned.ipa ra GitHub Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-unsigned-ipa
+          path: build-output/app-unsigned.ipa
+          retention-days: 30
