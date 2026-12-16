@@ -6,11 +6,22 @@ on:
       - main
       - master
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Chọn máy ảo macOS runner'
+        required: false
+        default: 'macos-15-intel'
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26-intel
+          - macos-latest
 
 jobs:
   build-ipa:
     name: Build app-unsigned.ipa (Capacitor + xcodebuild)
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
 
     steps:
       - name: Checkout mã nguồn
